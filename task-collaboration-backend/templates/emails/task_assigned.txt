@@ -1,0 +1,17 @@
+Task Assigned - {{ task.title }}
+
+Hello {{ assignee.full_name|default:assignee.email }},
+
+You have been assigned a new task in the "{{ board.title }}" board.
+
+Task Details:
+------------
+Title: {{ task.title }}
+{% if task.description %}Description: {{ task.description }}{% endif %}
+Priority: {{ task.priority|title }}
+{% if task.due_date %}Due Date: {{ task.due_date|date:"F d, Y" }}{% endif %}
+
+View this task at: {{ task_url }}
+
+Thank you,
+Task Collaboration Platform

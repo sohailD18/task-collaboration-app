@@ -1,0 +1,15 @@
+Task Due Reminder - {{ task.title }}
+
+Hello {{ assignee.full_name|default:assignee.email }},
+
+This is a friendly reminder that your task is due soon.
+
+Task: {{ task.title }}
+{% if days_until_due == 0 %}Due: Today!{% elif days_until_due == 1 %}Due: Tomorrow{% else %}Due in: {{ days_until_due }} days{% endif %}
+Due Date: {{ task.due_date|date:"F d, Y" }}
+Priority: {{ task.priority|title }}
+
+View this task at: {{ task_url }}
+
+Thank you,
+Task Collaboration Platform

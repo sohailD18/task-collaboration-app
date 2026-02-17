@@ -129,12 +129,23 @@ export const tasksAPI = {
   deleteComment: (commentId) => api.delete(`/tasks/comments/${commentId}/delete/`),
   // Attachments
   getAttachments: (taskId) => api.get(`/tasks/${taskId}/attachments/`),
-  uploadAttachment: (taskId, file) => {
+  uploadAttachment: (taskId, file, config = {}) => {
     const formData = new FormData();
-    formData.append('file', file);
-    return api.post(`/tasks/${taskId}/attachments/`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    });
+    // Check if file is already FormData or a File object
+    if (file instanceof FormData) {
+      // Already FormData
+      return api.post(`/tasks/${taskId}/attachments/`, file, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        ...config,
+      });
+    } else {
+      // It's a File object
+      formData.append('file', file);
+      return api.post(`/tasks/${taskId}/attachments/`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        ...config,
+      });
+    }
   },
   deleteAttachment: (attachmentId) => api.delete(`/tasks/attachments/${attachmentId}/delete/`),
   getAttachmentUrl: (attachmentId) => `${API_URL}/tasks/attachments/${attachmentId}/download/`,

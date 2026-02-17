@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Upload, File, Trash2, Download, FileImage, FileText, Archive } from 'lucide-react';
 import { tasksAPI } from '../../services/api';
 import { showSuccess, showError, confirmDelete } from '../../utils/toast';
+import { FileUploadProgress, FileUploadDropzone } from '../common/FileUploadProgress';
 
 // File icon component based on file type
 const FileIcon = ({ fileType, fileName }) => {
@@ -32,6 +33,11 @@ export default function AttachmentsSection({ task, currentUser }) {
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [showUpload, setShowUpload] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState({
+    progress: 0,
+    status: 'idle', // idle, uploading, complete, error
+    error: null,
+  });
 
   useEffect(() => {
     fetchAttachments();
@@ -50,23 +56,43 @@ export default function AttachmentsSection({ task, currentUser }) {
     }
   };
 
-  const handleFileUpload = async (e) => {
-    const file = e.target.files?.[0];
+  const handleFileUpload = async (file) => {
     if (!file || !task) return;
 
     // Check file size (max 10MB)
     if (file.size > 10 * 1024 * 1024) {
       showError('File size exceeds 10MB limit');
+      setUploadProgress({ progress: 0, status: 'error', error: 'File size exceeds 10MB limit' });
       return;
     }
 
     setIsUploading(true);
+    setUploadProgress({ progress: 0, status: 'uploading', error: null });
+
     try {
-      await tasksAPI.uploadAttachment(task.id, file);
+      // Create form data
+      const formData = new FormData();
+      formData.append('file', file);
+
+      // Upload with progress tracking
+      const response = await tasksAPI.uploadAttachment(task.id, formData, {
+        onUploadProgress: (progressEvent) => {
+          const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          setUploadProgress(prev => ({ ...prev, progress }));
+        },
+      });
+
+      setUploadProgress({ progress: 100, status: 'complete', error: null });
       showSuccess('File uploaded successfully');
       setShowUpload(false);
       fetchAttachments();
+
+      // Reset progress after a delay
+      setTimeout(() => {
+        setUploadProgress({ progress: 0, status: 'idle', error: null });
+      }, 2000);
     } catch (error) {
+      setUploadProgress({ progress: 0, status: 'error', error: error.message || 'Failed to upload file' });
       showError(error, 'Failed to upload file');
     } finally {
       setIsUploading(false);
@@ -137,26 +163,36 @@ export default function AttachmentsSection({ task, currentUser }) {
 
       {/* Upload Input */}
       {showUpload && (
-        <div className="p-4 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg">
-          <div className="flex items-center justify-between">
-            <div className="flex-1">
-              <input
-                type="file"
-                onChange={handleFileUpload}
-                disabled={isUploading}
-                className="w-full text-sm text-gray-600 dark:text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 dark:file:bg-gray-700 dark:file:text-indigo-300"
-              />
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Max file size: 10MB. Allowed: JPG, PNG, GIF, PDF, DOC, XLS, TXT, ZIP, RAR, MP4, MP3
-              </p>
-            </div>
-            <button
-              onClick={() => setShowUpload(false)}
-              className="ml-4 px-4 py-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition"
-            >
-              Cancel
-            </button>
-          </div>
+        <div className="space-y-4">
+          <FileUploadDropzone
+            onFilesDrop={handleFileUpload}
+            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,.rar,.mp4,.mp3"
+            disabled={isUploading}
+          />
+
+          {/* Upload Progress */}
+          {uploadProgress.status !== 'idle' && uploadProgress.progress > 0 && (
+            <FileUploadProgress
+              file={uploadProgress.file || { name: 'Uploading...', size: 0 }}
+              progress={uploadProgress.progress}
+              status={uploadProgress.status}
+              error={uploadProgress.error}
+              onCancel={() => {
+                setShowUpload(false);
+                setUploadProgress({ progress: 0, status: 'idle', error: null });
+              }}
+            />
+          )}
+
+          <button
+            onClick={() => {
+              setShowUpload(false);
+              setUploadProgress({ progress: 0, status: 'idle', error: null });
+            }}
+            className="w-full px-4 py-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition"
+          >
+            Cancel
+          </button>
         </div>
       )}
 
